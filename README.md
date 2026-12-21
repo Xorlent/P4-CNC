@@ -66,7 +66,9 @@ configuration and settings that remain applicable.
     `700a00f` or newer, or apply that commit's `AsyncBasicResponse`
     zero-length-body flush fix; older releases leave empty 200/304 responses
     queued until the next TCP event.
-  - `Json Streaming Parser` 1.0.5 (required for `$HTTP/COMMAND`)
+  - `Json Streaming Parser`: vendored hardened copy under
+    `src/third_party/json-streaming-parser/` (based on 1.0.5, MIT; required
+    for `$HTTP/COMMAND`; no separate library install needed)
 - No PlatformIO tools are used.
 
 ## Build

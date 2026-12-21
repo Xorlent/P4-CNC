@@ -40,6 +40,9 @@ including:
   (Copyright Free Software Foundation, Inc.) under GPLv3 with the GCC Runtime
   Library Exception, and POSIX filesystem code.
 - Espressif IDF UART code in src/esp32 files carrying SPDX copyright notices.
+- Json Streaming Parser in src/third_party/json-streaming-parser, Copyright
+  (c) 2015 Daniel Eichhorn, MIT License; vendored and modified for P4-CNC
+  (2026).
 
 License
 -------

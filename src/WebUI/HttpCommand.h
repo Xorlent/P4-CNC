@@ -6,11 +6,12 @@
 #include "../Settings.h"
 #include "../Channel.h"
 
-#include <JsonListener.h>
-#include <JsonStreamingParser.h>
+#include "third_party/json-streaming-parser/JsonListener.h"
+#include "third_party/json-streaming-parser/JsonStreamingParser.h"
 #include <string>
 #include <string_view>
 #include <map>
+#include <mutex>
 
 namespace WebUI {
 
@@ -33,10 +34,12 @@ namespace WebUI {
     public:
         explicit HttpOptionsListener(HttpRequest& request) : _request(request) {}
 
+        bool valid() const { return _valid; }
+
         void whitespace(char c) override {}
         void startDocument() override;
-        void key(String key) override;
-        void value(String value) override;
+        void key(std::string_view key) override;
+        void value(std::string_view value) override;
         void startObject() override;
         void endObject() override;
         void startArray() override;
@@ -45,11 +48,12 @@ namespace WebUI {
 
     private:
         HttpRequest& _request;
-        String       _currentKey;
-        String       _nestedKey;
+        std::string  _currentKey;
+        std::string  _nestedKey;
         int          _depth     = 0;
         bool         _inHeaders = false;
         bool         _inExtract = false;
+        bool         _valid     = true;
     };
 
     // JSON listener for extracting float values from response
@@ -62,18 +66,22 @@ namespace WebUI {
 
         void whitespace(char c) override {}
         void startDocument() override {}
-        void key(String key) override;
-        void value(String value) override;
+        void key(std::string_view key) override;
+        void value(std::string_view value) override;
         void startObject() override;
         void endObject() override;
         void startArray() override {}
         void endArray() override {}
         void endDocument() override {}
 
+        // Commit extracted values only after the complete document parses.
+        void commit();
+
     private:
         std::map<std::string, std::string>& _extractMap;
         Channel&                            _out;
-        String                              _currentKey;
+        std::string                         _currentKey;
+        std::map<std::string, float>        _found;
         int                                 _depth = 0;
     };
 
@@ -86,8 +94,8 @@ namespace WebUI {
 
         void whitespace(char c) override {}
         void startDocument() override;
-        void key(String key) override;
-        void value(String value) override;
+        void key(std::string_view key) override;
+        void value(std::string_view value) override;
         void startObject() override;
         void endObject() override;
         void startArray() override {}
@@ -97,7 +105,7 @@ namespace WebUI {
     private:
         std::map<std::string, std::string>& _tokens;
         std::map<std::string, std::string>& _commands;
-        String                              _currentKey;
+        std::string                         _currentKey;
         int                                 _depth    = 0;
         bool                                _inTokens = false;
         bool                                _inCommands = false;
@@ -147,6 +155,8 @@ namespace WebUI {
 
         // Command storage (loaded from TOKEN_FILE_PATH)
         static std::map<std::string, std::string> _commands;
+
+        static std::mutex _mutex;
     };
 
     // Command handler for UserCommand registration

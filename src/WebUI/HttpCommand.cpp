@@ -84,74 +84,240 @@
 #include <NetworkClient.h>
 #include <NetworkClientSecure.h>
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <string_view>
+#include <vector>
+
 namespace WebUI {
+
+    namespace {
+        bool isHttpTokenChar(unsigned char c) {
+            if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+                return true;
+            }
+            switch (c) {
+                case '!':
+                case '#':
+                case '$':
+                case '%':
+                case '&':
+                case '\'':
+                case '*':
+                case '+':
+                case '-':
+                case '.':
+                case '^':
+                case '_':
+                case '`':
+                case '|':
+                case '~':
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        bool isValidMethod(std::string_view method) {
+            if (method.empty() || method.size() > 32) {
+                return false;
+            }
+            for (char c : method) {
+                if (!isHttpTokenChar(static_cast<unsigned char>(c))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool isValidHeaderName(std::string_view name) {
+            if (name.empty()) {
+                return false;
+            }
+            for (char c : name) {
+                if (!isHttpTokenChar(static_cast<unsigned char>(c))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool isValidHeaderValue(std::string_view value) {
+            for (char c : value) {
+                unsigned char uc = static_cast<unsigned char>(c);
+                if (uc == 0 || uc == '\r' || uc == '\n' || uc == 0x7f || (uc < 0x20 && uc != '\t')) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool hasControlOrSpace(std::string_view s) {
+            for (char c : s) {
+                unsigned char uc = static_cast<unsigned char>(c);
+                if (uc <= 0x20 || uc == 0x7f) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool parseUint32(std::string_view s, uint32_t& out) {
+            if (s.empty()) {
+                return false;
+            }
+            uint32_t value = 0;
+            for (char c : s) {
+                if (c < '0' || c > '9') {
+                    return false;
+                }
+                uint32_t digit = static_cast<uint32_t>(c - '0');
+                if (value > (0xFFFFFFFFu - digit) / 10u) {
+                    return false;
+                }
+                value = value * 10u + digit;
+            }
+            out = value;
+            return true;
+        }
+
+        bool parseFloatStrict(std::string_view s, float& out) {
+            if (s.empty()) {
+                return false;
+            }
+            std::string text(s);
+            char*       end   = nullptr;
+            float       value = std::strtof(text.c_str(), &end);
+            if (end == text.c_str() || end != text.c_str() + text.size() || !std::isfinite(value)) {
+                return false;
+            }
+            out = value;
+            return true;
+        }
+
+        bool validateRequest(const HttpRequest& request) {
+            if (!isValidMethod(request.method)) {
+                return false;
+            }
+            if (request.url.empty() || hasControlOrSpace(request.url)) {
+                return false;
+            }
+            for (const auto& header : request.headers) {
+                if (!isValidHeaderName(header.first) || !isValidHeaderValue(header.second)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }  // namespace
 
     // Static member initialization
     std::map<std::string, std::string> HttpCommand::_tokens;
     std::map<std::string, std::string> HttpCommand::_commands;
+    std::mutex                         HttpCommand::_mutex;
 
     // ============================================================================
     // Token loading and substitution
     // ============================================================================
 
     void HttpCommand::load_tokens() {
-        _tokens.clear();
-        _commands.clear();
+        std::map<std::string, std::string> tokens;
+        std::map<std::string, std::string> commands;
 
         try {
-            // Build full path using FluidNC's localfs prefix
             FileStream file { SETTINGS_FILE_PATH, "r" };
 
-            // Parse JSON using streaming parser
             JsonStreamingParser parser;
-            TokenFileListener   listener(_tokens, _commands);
+            TokenFileListener   listener(tokens, commands);
             parser.setListener(&listener);
 
             char c;
             while (file.read(&c, 1) == 1) {
-                parser.parse(c);
+                if (!parser.parse(c)) {
+                    log_error("HTTP: Invalid JSON in " << SETTINGS_FILE_PATH << ": " << parser.errorMessage());
+                    std::lock_guard<std::mutex> lock(_mutex);
+                    _tokens.clear();
+                    _commands.clear();
+                    return;
+                }
+            }
+            if (file.read_failed()) {
+                log_error("HTTP: Read failed for " << SETTINGS_FILE_PATH);
+                std::lock_guard<std::mutex> lock(_mutex);
+                _tokens.clear();
+                _commands.clear();
+                return;
+            }
+            if (!parser.finish()) {
+                log_error("HTTP: Invalid JSON in " << SETTINGS_FILE_PATH << ": " << parser.errorMessage());
+                std::lock_guard<std::mutex> lock(_mutex);
+                _tokens.clear();
+                _commands.clear();
+                return;
             }
 
-            log_info("HTTP: Loaded " << _tokens.size() << " tokens and " << _commands.size() << " commands from " << SETTINGS_FILE_PATH);
-            for (const auto& token : _tokens) {
+            size_t tokenCount   = tokens.size();
+            size_t commandCount = commands.size();
+            for (const auto& token : tokens) {
                 log_debug("HTTP: Token '" << token.first << "' (" << token.second.length() << " chars)");
             }
-            for (const auto& cmd : _commands) {
+            for (const auto& cmd : commands) {
                 log_debug("HTTP: Command '" << cmd.first << "' = " << cmd.second);
             }
-
+            {
+                std::lock_guard<std::mutex> lock(_mutex);
+                _tokens   = std::move(tokens);
+                _commands = std::move(commands);
+            }
+            log_info("HTTP: Loaded " << tokenCount << " tokens and " << commandCount << " commands from " << SETTINGS_FILE_PATH);
         } catch (const ErrorException& err) {
+            {
+                std::lock_guard<std::mutex> lock(_mutex);
+                _tokens.clear();
+                _commands.clear();
+            }
             log_debug("HTTP: No settings file at " << SETTINGS_FILE_PATH << " (" << errorString(err.error()) << ")");
         } catch (const std::exception& ex) {
+            {
+                std::lock_guard<std::mutex> lock(_mutex);
+                _tokens.clear();
+                _commands.clear();
+            }
             log_warn("HTTP: Failed to load settings from " << SETTINGS_FILE_PATH << ": " << ex.what());
         }
     }
 
     std::string HttpCommand::substitute_tokens(const std::string& input) {
-        std::string result = input;
-        size_t      pos    = 0;
+        std::string              result = input;
+        size_t                   pos    = 0;
+        std::vector<std::string> unknownTokens;
 
-        while ((pos = result.find("${", pos)) != std::string::npos) {
-            size_t end = result.find("}", pos + 2);
-            if (end == std::string::npos) {
-                // No closing brace, stop processing
-                break;
-            }
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            while ((pos = result.find("${", pos)) != std::string::npos) {
+                size_t end = result.find("}", pos + 2);
+                if (end == std::string::npos) {
+                    break;
+                }
 
-            std::string token_name = result.substr(pos + 2, end - pos - 2);
-            auto        it         = _tokens.find(token_name);
+                std::string token_name = result.substr(pos + 2, end - pos - 2);
+                auto        it         = _tokens.find(token_name);
 
-            if (it != _tokens.end()) {
-                result.replace(pos, end - pos + 1, it->second);
-                // Move past the substituted value
-                pos += it->second.length();
-            } else {
-                log_warn("HTTP: Unknown token '${" << token_name << "}'");
-                // Move past this token reference to avoid infinite loop
-                pos = end + 1;
+                if (it != _tokens.end()) {
+                    result.replace(pos, end - pos + 1, it->second);
+                    pos += it->second.length();
+                } else {
+                    unknownTokens.push_back(token_name);
+                    pos = end + 1;
+                }
             }
         }
 
+        for (const auto& name : unknownTokens) {
+            log_warn("HTTP: Unknown token '${" << name << "}'");
+        }
         return result;
     }
 
@@ -161,45 +327,64 @@ namespace WebUI {
     // ============================================================================
 
     void HttpOptionsListener::startDocument() {
-        _depth      = 0;
-        _inHeaders  = false;
-        _inExtract  = false;
-        _currentKey = "";
-        _nestedKey  = "";
+        _depth     = 0;
+        _inHeaders = false;
+        _inExtract = false;
+        _valid     = true;
+        _currentKey.clear();
+        _nestedKey.clear();
     }
 
-    void HttpOptionsListener::key(String key) {
+    void HttpOptionsListener::key(std::string_view key) {
         if (_depth == 1) {
-            _currentKey = key;
+            _currentKey.assign(key);
         } else if (_depth == 2 && (_inHeaders || _inExtract)) {
-            _nestedKey = key;
+            _nestedKey.assign(key);
         }
     }
 
-    void HttpOptionsListener::value(String value) {
+    void HttpOptionsListener::value(std::string_view value) {
         if (_depth == 1) {
-            // Top-level values
             if (_currentKey == "method") {
-                _request.method = value.c_str();
+                if (!isValidMethod(value)) {
+                    _valid = false;
+                } else {
+                    _request.method.assign(value);
+                }
             } else if (_currentKey == "timeout") {
-                int timeout         = value.toInt();
-                _request.timeout_ms = std::min(static_cast<uint32_t>(timeout), HttpCommand::MAX_TIMEOUT_MS);
+                uint32_t timeout = 0;
+                if (!parseUint32(value, timeout)) {
+                    _valid = false;
+                } else {
+                    _request.timeout_ms = std::min(timeout, HttpCommand::MAX_TIMEOUT_MS);
+                }
             } else if (_currentKey == "body") {
-                _request.body = value.c_str();
-                // Default to POST if body is present and method not set
+                _request.body.assign(value);
                 if (_request.method == "GET") {
                     _request.method = "POST";
                 }
             } else if (_currentKey == "halt_on_error") {
-                // "halt_on_error":true (default) = halt GCode on error, "halt_on_error":false = continue
-                _request.fail_on_error = (value == "true" || value == "1");
+                if (value == "true" || value == "1") {
+                    _request.fail_on_error = true;
+                } else if (value == "false" || value == "0") {
+                    _request.fail_on_error = false;
+                } else {
+                    _valid = false;
+                }
             }
         } else if (_depth == 2) {
-            // Nested object values (headers or extract)
-            if (_inHeaders && !_nestedKey.isEmpty()) {
-                _request.headers[_nestedKey.c_str()] = value.c_str();
-            } else if (_inExtract && !_nestedKey.isEmpty()) {
-                _request.extract[_nestedKey.c_str()] = value.c_str();
+            if (_inHeaders) {
+                if (!isValidHeaderName(_nestedKey) || !isValidHeaderValue(value)) {
+                    _valid = false;
+                } else {
+                    _request.headers[_nestedKey] = std::string(value);
+                }
+            } else if (_inExtract) {
+                if (_nestedKey.empty() || value.empty()) {
+                    _valid = false;
+                } else {
+                    _request.extract[_nestedKey] = std::string(value);
+                }
             }
         }
     }
@@ -207,13 +392,11 @@ namespace WebUI {
     void HttpOptionsListener::startObject() {
         _depth++;
         if (_depth == 2) {
+            _nestedKey.clear();
             if (_currentKey == "headers") {
                 _inHeaders = true;
             } else if (_currentKey == "extract") {
                 _inExtract = true;
-            } else if (_currentKey == "body") {
-                // Body can be an object - we'll need to capture it differently
-                // For now, treat nested body objects as strings
             }
         }
     }
@@ -222,8 +405,11 @@ namespace WebUI {
         if (_depth == 2) {
             _inHeaders = false;
             _inExtract = false;
+            _nestedKey.clear();
         }
-        _depth--;
+        if (_depth > 0) {
+            _depth--;
+        }
     }
 
     void HttpOptionsListener::startArray() {
@@ -231,36 +417,34 @@ namespace WebUI {
     }
 
     void HttpOptionsListener::endArray() {
-        _depth--;
+        if (_depth > 0) {
+            _depth--;
+        }
     }
 
-    void HttpOptionsListener::endDocument() {
-        // Nothing to do
-    }
+    void HttpOptionsListener::endDocument() {}
 
     // ============================================================================
     // ValueExtractorListener implementation
     // Extracts specific float values from JSON response body
     // ============================================================================
 
-    void ValueExtractorListener::key(String key) {
+    void ValueExtractorListener::key(std::string_view key) {
         if (_depth == 1) {
-            _currentKey = key;
+            _currentKey.assign(key);
         }
     }
 
-    void ValueExtractorListener::value(String value) {
-        if (_depth == 1 && !_currentKey.isEmpty()) {
-            // Check if this key should be extracted
-            std::string keyStr = _currentKey.c_str();
+    void ValueExtractorListener::value(std::string_view value) {
+        if (_depth == 1 && !_currentKey.empty()) {
             for (auto it = _extractMap.begin(); it != _extractMap.end(); ++it) {
-                if (it->second == keyStr) {
-                    // Found a matching key - convert value to float and store
-                    float floatVal = value.toFloat();
-                    set_named_param(it->first.c_str(), floatVal);
-                    log_debug("HTTP: Extracted " << it->first << " = " << floatVal);
-                    // Remove this key from the map (marks it as found)
-                    _extractMap.erase(it);
+                if (it->second == _currentKey && _found.find(it->first) == _found.end()) {
+                    float floatVal = 0.0f;
+                    if (!parseFloatStrict(value, floatVal)) {
+                        log_warn("HTTP: Non-numeric value for key '" << _currentKey << "'");
+                        return;
+                    }
+                    _found[it->first] = floatVal;
                     break;
                 }
             }
@@ -272,7 +456,22 @@ namespace WebUI {
     }
 
     void ValueExtractorListener::endObject() {
-        _depth--;
+        if (_depth > 0) {
+            _depth--;
+        }
+    }
+
+    void ValueExtractorListener::commit() {
+        for (const auto& entry : _found) {
+            auto mapIt = _extractMap.find(entry.first);
+            if (mapIt == _extractMap.end()) {
+                continue;
+            }
+            set_named_param(entry.first.c_str(), entry.second);
+            log_debug("HTTP: Extracted " << entry.first << " = " << entry.second);
+            _extractMap.erase(mapIt);
+        }
+        _found.clear();
     }
 
     // ============================================================================
@@ -284,42 +483,40 @@ namespace WebUI {
         _depth      = 0;
         _inTokens   = false;
         _inCommands = false;
-        _currentKey = "";
+        _currentKey.clear();
     }
 
-    void TokenFileListener::key(String key) {
-        _currentKey = key;
-        if (_depth == 1 && key == "tokens") {
-            // Next startObject will be the tokens object
-        } else if (_depth == 1 && key == "commands") {
-            // Next startObject will be the commands object
-        }
+    void TokenFileListener::key(std::string_view key) {
+        _currentKey.assign(key);
     }
 
-    void TokenFileListener::value(String value) {
-        if (_inTokens && _depth == 2 && !_currentKey.isEmpty()) {
-            _tokens[_currentKey.c_str()] = value.c_str();
-        } else if (_inCommands && _depth == 2 && !_currentKey.isEmpty()) {
-            _commands[_currentKey.c_str()] = value.c_str();
+    void TokenFileListener::value(std::string_view value) {
+        if (_inTokens && _depth == 2 && !_currentKey.empty()) {
+            _tokens[_currentKey] = std::string(value);
+        } else if (_inCommands && _depth == 2 && !_currentKey.empty()) {
+            _commands[_currentKey] = std::string(value);
         }
     }
 
     void TokenFileListener::startObject() {
         _depth++;
-        if (_depth == 2 && _currentKey == "tokens") {
-            _inTokens = true;
-        } else if (_depth == 2 && _currentKey == "commands") {
-            _inCommands = true;
+        if (_depth == 2) {
+            if (_currentKey == "tokens") {
+                _inTokens = true;
+            } else if (_currentKey == "commands") {
+                _inCommands = true;
+            }
         }
     }
 
     void TokenFileListener::endObject() {
-        if (_depth == 2 && _inTokens) {
-            _inTokens = false;
-        } else if (_depth == 2 && _inCommands) {
+        if (_depth == 2) {
+            _inTokens   = false;
             _inCommands = false;
         }
-        _depth--;
+        if (_depth > 0) {
+            _depth--;
+        }
     }
 
     // ============================================================================
@@ -375,16 +572,24 @@ namespace WebUI {
     Error HttpCommand::execute(const char* value, AuthenticationLevel auth_level, Channel& out) {
         // Check for command substitution (@commandname)
         std::string_view command_value = value ? value : std::string_view();
+        std::string      command_storage;
         if (!command_value.empty() && command_value[0] == '@') {
             std::string command_name(command_value.substr(1));
-            auto        it = _commands.find(command_name);
-            if (it != _commands.end()) {
-                command_value = it->second;
-                log_debug("HTTP: Substituting command @" << command_name);
-            } else {
+            bool        found = false;
+            {
+                std::lock_guard<std::mutex> lock(_mutex);
+                auto                        it = _commands.find(command_name);
+                if (it != _commands.end()) {
+                    command_storage = it->second;
+                    found           = true;
+                }
+            }
+            if (!found) {
                 log_error_to(out, "HTTP: Unknown command '@" << command_name << "'");
                 return Error::InvalidValue;
             }
+            command_value = command_storage;
+            log_debug("HTTP: Substituting command @" << command_name);
         }
 
         // Parse command first so we can check fail_on_error
@@ -409,6 +614,10 @@ namespace WebUI {
         request.body = substitute_tokens(request.body);
         for (auto& header : request.headers) {
             header.second = substitute_tokens(header.second);
+        }
+        if (!validateRequest(request)) {
+            log_error_to(out, "HTTP: Invalid request fields");
+            return Error::InvalidValue;
         }
 
         // Variables to hold response data
@@ -468,10 +677,14 @@ namespace WebUI {
         HttpOptionsListener listener(request);
         parser.setListener(&listener);
 
-        for (char c : json) {
-            parser.parse(c);
+        if (!parser.parse(json) || !parser.finish()) {
+            log_error("HTTP: Invalid JSON options: " << parser.errorMessage());
+            return false;
         }
-
+        if (!listener.valid()) {
+            log_error("HTTP: Invalid HTTP options");
+            return false;
+        }
         return true;
     }
 
@@ -480,6 +693,9 @@ namespace WebUI {
     // ============================================================================
 
     bool HttpCommand::parse_url(const std::string& url, std::string& protocol, std::string& host, uint16_t& port, std::string& path) {
+        if (url.empty() || hasControlOrSpace(url)) {
+            return false;
+        }
         size_t protocol_end = url.find("://");
         if (protocol_end == std::string::npos) {
             return false;
@@ -491,25 +707,39 @@ namespace WebUI {
         }
 
         size_t host_start = protocol_end + 3;
-        size_t path_start = url.find('/', host_start);
+        size_t path_start = url.find_first_of("/?", host_start);
         if (path_start == std::string::npos) {
             path_start = url.length();
             path       = "/";
+        } else if (url[path_start] == '?') {
+            path = "/" + url.substr(path_start);
         } else {
             path = url.substr(path_start);
         }
 
         std::string host_port = url.substr(host_start, path_start - host_start);
-        size_t      port_pos  = host_port.find(':');
+        if (host_port.empty()) {
+            return false;
+        }
+        size_t port_pos = host_port.find(':');
         if (port_pos != std::string::npos) {
+            if (host_port.find(':', port_pos + 1) != std::string::npos) {
+                return false;
+            }
             host = host_port.substr(0, port_pos);
-            port = std::stoi(host_port.substr(port_pos + 1));
+            uint32_t parsed_port = 0;
+            if (!parseUint32(host_port.substr(port_pos + 1), parsed_port) || parsed_port == 0 || parsed_port > 65535) {
+                return false;
+            }
+            port = static_cast<uint16_t>(parsed_port);
         } else {
             host = host_port;
             port = (protocol == "https") ? 443 : 80;
         }
-
-        return !host.empty();
+        if (host.empty() || host.find('@') != std::string::npos) {
+            return false;
+        }
+        return true;
     }
 
     // ============================================================================
@@ -600,7 +830,10 @@ namespace WebUI {
         if (space1 != std::string::npos) {
             size_t space2 = status_line.find(' ', space1 + 1);
             if (space2 != std::string::npos) {
-                status_code = std::stoi(status_line.substr(space1 + 1, space2 - space1 - 1));
+                uint32_t code = 0;
+                if (parseUint32(status_line.substr(space1 + 1, space2 - space1 - 1), code) && code <= 999) {
+                    status_code = static_cast<int>(code);
+                }
             }
         }
 
@@ -631,15 +864,26 @@ namespace WebUI {
             JsonStreamingParser    parser;
             ValueExtractorListener listener(request.extract, out);
             parser.setListener(&listener);
+            bool parseOk = true;
 
             while ((client.connected() || client.available())) {
                 if (client.available()) {
                     char c = client.read();
-                    parser.parse(c);
+                    if (parseOk && !parser.parse(c)) {
+                        log_warn_to(out, "HTTP: Invalid JSON response: " << parser.errorMessage());
+                        parseOk = false;
+                    }
                     bytes_received++;
                 } else if (client.connected()) {
                     delay(1);
                 }
+            }
+            if (parseOk && !parser.finish()) {
+                log_warn_to(out, "HTTP: Invalid JSON response: " << parser.errorMessage());
+                parseOk = false;
+            }
+            if (parseOk) {
+                listener.commit();
             }
 
             // Report any keys that weren't found (still in request.extract)

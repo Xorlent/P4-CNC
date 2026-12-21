@@ -216,6 +216,11 @@ The table above describes the current M5Stack Unit PoE-P4 target.
   views and the `printercmd.js` command transport.
 - Camera support in the UI is the generic ESP3D camera panel (an iframe to an
   external camera URL); there is no P4 camera driver in the firmware.
+- `$HTTP/COMMAND` provides outgoing HTTP requests with JSON options and
+  numeric response extraction using the vendored, hardened JSON streaming
+  parser in `src/third_party/json-streaming-parser/`.  HTTPS requests
+  currently use `NetworkClientSecure::setInsecure()` and do not validate
+  server certificates.
 
 ## Removed from this build
 
