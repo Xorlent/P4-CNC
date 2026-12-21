@@ -59,9 +59,14 @@ configuration and settings that remain applicable.
   32 MB PSRAM, hardware USB CDC and JTAG. The board file exposes only the
   erase-flash menu; chip, flash, partition, and USB options are fixed.
 - Libraries:
-  - `Async TCP` 3.6.1
-  - `ESP Async WebServer` 3.13.0
-  - `Json Streaming Parser` 1.0.5
+  - `Async TCP` 3.6.1 (ESP32Async)
+  - `ESP Async WebServer` 3.13.0 development tree. Upstream `main` marks
+    `library.properties` as 3.13.0, but there is no 3.13.0 GitHub release tag
+    yet (latest tagged release is v3.12.1). Pull upstream `main` at commit
+    `700a00f` or newer, or apply that commit's `AsyncBasicResponse`
+    zero-length-body flush fix; older releases leave empty 200/304 responses
+    queued until the next TCP event.
+  - `Json Streaming Parser` 1.0.5 (required for `$HTTP/COMMAND`)
 - No PlatformIO tools are used.
 
 ## Build

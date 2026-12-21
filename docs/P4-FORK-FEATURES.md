@@ -197,10 +197,12 @@ The table above describes the current M5Stack Unit PoE-P4 target.
   `[ESP400]`.  If PSRAM is unavailable it falls back to 4 KB.
 - Chunked responses use the full AsyncWebServer send buffer instead of a
   fixed 1 KB cap.
-- The ESPAsyncWebServer 3.13.0 tree carries upstream commit `700a00f`, which
-  makes `AsyncBasicResponse` send whenever headers or body bytes were queued.
+- The ESPAsyncWebServer 3.13.0 development tree (upstream `main` at commit
+  `700a00f` or newer; not yet a tagged GitHub release) makes
+  `AsyncBasicResponse` send whenever headers or body bytes were queued.
   Empty 200/304 responses therefore flush immediately instead of waiting for
-  the next TCP event.
+  the next TCP event. Older releases such as v3.12.1 lack this zero-length-body
+  flush fix.
 - The fork also caches one LittleFS root listing in the WebUI JavaScript so
   optional `preferences*.json` and `macrocfg.json` probes do not generate
   repeated 404s.  This is a WebUI-source change, not a firmware API.
