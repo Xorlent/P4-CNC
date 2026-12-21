@@ -1,0 +1,47 @@
+#include "Driver/delay_usecs.h"
+
+#include <esp_attr.h>  // IRAM_ATTR
+
+#include <Arduino.h>
+#include <esp_cpu.h>
+
+#include <sdkconfig.h>
+
+uint32_t ticks_per_us;
+
+// cppcheck-suppress unusedFunction
+void timing_init() {
+    // getCpuFrequencyMhz() is in MHz, which is exactly one tick per microsecond.
+    ticks_per_us = getCpuFrequencyMhz();
+}
+
+void IRAM_ATTR delay_us(int32_t us) {
+    spinUntil(usToEndTicks(us));
+}
+
+int32_t IRAM_ATTR usToCpuTicks(int32_t us) {
+    return us * ticks_per_us;
+}
+
+int32_t IRAM_ATTR usToEndTicks(int32_t us) {
+    return getCpuTicks() + usToCpuTicks(us);
+}
+
+// The range is a few seconds at the P4 clock rate, but this should be used
+// only for short delays up to a few tens of microseconds.
+
+void IRAM_ATTR spinUntil(int32_t endTicks) {
+    while ((getCpuTicks() - endTicks) < 0) {
+        asm volatile("nop");
+    }
+}
+
+// Short delays measured using the CPU cycle counter.  There is a ROM
+// routine "esp_delay_us(us)" that almost does what what we need,
+// except that it is in ROM and thus dodgy for use from ISRs.  We
+// duplicate the esp_delay_us() here, but placed in IRAM, inlined,
+// and factored so it can be used in different ways.
+
+int32_t IRAM_ATTR getCpuTicks() {
+    return (int32_t)esp_cpu_get_cycle_count();
+}

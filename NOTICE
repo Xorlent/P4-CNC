@@ -1,0 +1,71 @@
+P4-CNC
+Copyright (c) 2026 P4-CNC contributors
+Project repository: https://github.com/Xorlent/P4-CNC
+
+This project is a modified fork of FluidNC. P4-CNC is not affiliated with or
+endorsed by the FluidNC, Grbl_ESP32, Grbl, Arduino, Espressif, or M5Stack
+projects. Names of those projects are used only for attribution,
+compatibility, and descriptive purposes.
+
+Upstream lineage and attribution
+--------------------------------
+- FluidNC: https://github.com/bdring/FluidNC
+  Maintained by Mitch Bradley, Bart Dring, and FluidNC contributors.
+  P4-CNC is based on FluidNC and modifies it for the ESP32-P4 Arduino
+  toolchain, Ethernet-only operation, the PARLIO stepping engine, and USB MSC
+  storage.
+- Grbl_ESP32: https://github.com/bdring/Grbl_Esp32
+  The predecessor project to FluidNC, developed by Bart Dring and
+  contributors. Grbl_ESP32 started as a port of Grbl to the ESP32.
+- Grbl: https://github.com/gnea/grbl
+  Original CNC firmware by Sungeun "Sonny" Jeon and Gnea Research LLC.
+- ESP3D-WEBUI: https://github.com/luc-github/ESP3D-WEBUI and
+  https://github.com/MitchBradley/ESP3D-WEBUI
+  The embedded WebUI is based on ESP3D-WEBUI by Luc Lebosse and contributors,
+  as maintained in the FluidNC WebUI fork by Mitch Bradley.
+  P4-CNC WebUI adaptations include compiling the WebUI assets into the
+  application image with PSRAM caching, adapting the HTTP/Telnet/WebSocket
+  channel and command handling, LittleFS and USB MSC file management and
+  upload safety behavior, and P4-CNC branding. Upstream ESP3D-WEBUI and
+  FluidNC WebUI copyright and license notices are retained.
+- grblHAL: https://github.com/grblHAL/core
+  Flowcontrol.cpp includes code adapted from grblHAL's ngc_flowctrl.c.
+
+All original copyright notices and license notices in source files are
+retained. Individual files carry additional notices where applicable,
+including:
+- XMODEM code in src/xmodem.cpp, Copyright 2001-2010 Georges Menie, under its
+  BSD-style license notice in that file.
+- std::filesystem implementation in src/stdfs17, derived from GCC libstdc++
+  (Copyright Free Software Foundation, Inc.) under GPLv3 with the GCC Runtime
+  Library Exception, and POSIX filesystem code.
+- Espressif IDF UART code in src/esp32 files carrying SPDX copyright notices.
+
+License
+-------
+P4-CNC is distributed under the GNU General Public License, version 3 or
+(at your option) any later version, unless a file explicitly states different
+terms. See LICENSE for the complete license text. Original FluidNC license
+terms are retained. There is NO WARRANTY; see LICENSE.
+
+Naming and compatibility identifiers
+------------------------------------
+P4-CNC deliberately retains some upstream identifiers for protocol, WebUI,
+settings, and build compatibility. These are not claims of official FluidNC
+status:
+- Build define __FLUIDNC and source/header names such as fluidnc_gpio.h,
+  fluidnc_uart.h, fluidnc_mdns.h, fluidnc_i2c.h, and fluidnc_vfs_ops.
+- The NVS namespace "FluidNC", retained so existing settings survive upgrade.
+- WebUI protocol target id "FluidNC" (ESP800 FWTarget), and the startup log
+  prefix "[MSG:INFO: FluidNC" expected by the embedded upstream WebUI.
+- Partition scheme name fluidnc_8mb and protocol/UI compatibility names such
+  as SDCard, SDVolume, SDConnection, and /sd for the USB MSC volume.
+- Historical comments and code references to FluidNC issues remain for
+  traceability.
+
+Trademark notices
+-----------------
+Arduino is a trademark of Arduino S.r.l. P4-CNC uses the Arduino toolchain
+and is not affiliated with or endorsed by Arduino S.r.l.
+M5Stack is a trademark of M5Stack Technology Co., Ltd.
+Other product and project names are the property of their respective owners.

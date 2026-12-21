@@ -1,0 +1,43 @@
+# M5Stack Unit PoE-P4 (ESP32-P4) single fixed target for P4-CNC.
+# Installed as boards.local.txt in the esp32 core 3.3.13 directory.
+# Fixed: 16 MB flash, 32 MB PSRAM, 3 MB app / 4.8125 MB LittleFS, no OTA,
+#        hardware USB CDC and JTAG, no MSC/DFU on boot.
+m5stack_unit_poe_p4.name=M5Stack Unit PoE-P4
+m5stack_unit_poe_p4.bootloader.tool=esptool_py
+m5stack_unit_poe_p4.bootloader.tool.default=esptool_py
+m5stack_unit_poe_p4.upload.tool=esptool_py
+m5stack_unit_poe_p4.upload.tool.default=esptool_py
+m5stack_unit_poe_p4.upload.maximum_size=3145728
+m5stack_unit_poe_p4.upload.maximum_data_size=327680
+m5stack_unit_poe_p4.upload.flags=
+m5stack_unit_poe_p4.upload.erase_cmd=
+m5stack_unit_poe_p4.upload.extra_flags=
+m5stack_unit_poe_p4.upload.use_1200bps_touch=false
+m5stack_unit_poe_p4.upload.wait_for_upload_port=false
+m5stack_unit_poe_p4.upload.speed=921600
+m5stack_unit_poe_p4.serial.disableDTR=false
+m5stack_unit_poe_p4.serial.disableRTS=false
+m5stack_unit_poe_p4.build.tarch=riscv32
+m5stack_unit_poe_p4.build.target=esp
+m5stack_unit_poe_p4.build.mcu=esp32p4
+m5stack_unit_poe_p4.build.core=esp32
+m5stack_unit_poe_p4.build.variant=esp32p4
+m5stack_unit_poe_p4.build.chip_variant=esp32p4_es
+m5stack_unit_poe_p4.build.board=ESP32P4_DEV
+m5stack_unit_poe_p4.build.bootloader_addr=0x2000
+m5stack_unit_poe_p4.build.usb_mode=1
+m5stack_unit_poe_p4.build.cdc_on_boot=1
+m5stack_unit_poe_p4.build.msc_on_boot=0
+m5stack_unit_poe_p4.build.dfu_on_boot=0
+m5stack_unit_poe_p4.build.f_cpu=360000000L
+m5stack_unit_poe_p4.build.flash_size=16MB
+m5stack_unit_poe_p4.build.flash_freq=80m
+m5stack_unit_poe_p4.build.img_freq=80m
+m5stack_unit_poe_p4.build.flash_mode=dio
+m5stack_unit_poe_p4.build.boot=qio
+m5stack_unit_poe_p4.build.partitions=fluidnc_8mb
+m5stack_unit_poe_p4.build.extra_flags=-DESP32=ESP32 -DBOARD_HAS_PSRAM -DARDUINO_USB_MODE=1 -DARDUINO_USB_CDC_ON_BOOT=1 -DARDUINO_USB_MSC_ON_BOOT=0 -DARDUINO_USB_DFU_ON_BOOT=0 -I{build.path}/sketch/src -I{build.path}/sketch/src/esp32 -I{build.path}/sketch/src/include -I{build.path}/sketch/src/stdfs17/src
+
+m5stack_unit_poe_p4.menu.EraseFlash.none=Disabled
+m5stack_unit_poe_p4.menu.EraseFlash.all=Enabled
+m5stack_unit_poe_p4.menu.EraseFlash.all.upload.erase_cmd=-e

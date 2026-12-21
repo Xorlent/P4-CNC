@@ -1,0 +1,9 @@
+-DMCU=\"esp32p4\"
+-DVARIANT=\"noradio\"
+-D__FLUIDNC
+-DCORE_DEBUG_LEVEL=0
+-D_GLIBCXX_HAVE_DIRENT_H
+-DUSBHOST_MSC_MAX_SECTORS=64
+-std=gnu++17
+-Wno-unused-variable
+-Wno-unused-function
