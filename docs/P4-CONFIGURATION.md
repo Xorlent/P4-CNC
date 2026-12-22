@@ -1,12 +1,10 @@
 # P4-CNC configuration reference
 
-P4-CNC reads a YAML-style configuration from `config.yaml` on LittleFS.
-
-This reference lists the configuration that this ESP32-P4 Ethernet-only build
-implements.  Unsupported sections, pin names, and device types are rejected.
-A complete working example is in
-[`examples/config-p4.yaml`](../examples/config-p4.yaml); see
-[P4-FORK-FEATURES.md](P4-FORK-FEATURES.md) for removed upstream features.
+P4-CNC reads a YAML-style configuration from `config.yaml` on LittleFS.  This
+reference lists the configuration implemented by this ESP32-P4 Ethernet-only
+build; unsupported sections, pins, and device types are rejected.  See
+[`examples/config-p4.yaml`](../examples/config-p4.yaml) for a complete example
+and [P4-FORK-FEATURES.md](P4-FORK-FEATURES.md) for removed upstream features.
 
 ## Top-level sections
 
@@ -29,7 +27,7 @@ A complete working example is in
 | `parking` | Parking enable, axis, target, rates, and pullout |
 | `user_outputs`, `user_inputs` | Digital/PWM outputs and digital inputs; see [user_io.md](../src/user_io.md) |
 | `status_outputs` | Idle/Run/Hold/Alarm/Door output pins and `report_interval_ms` |
-| `spindle` / spindle type sections | `PWM`, `Laser`, `OnOff`, `Relay`, `10V`, `HBridge`, `BESC`, `PlasmaSpindle`, `NoSpindle`, and VFD protocol sections |
+| `spindle` / spindle sections | `PWM`, `Laser`, `OnOff`, `Relay`, `10V`, `HBridge`, `BESC`, `PlasmaSpindle`, `NoSpindle`, and VFD protocols |
 | `atc_manual` | Manual tool changer |
 | `arc_tolerance_mm`, `junction_deviation_mm` | Motion planning |
 | `verbose_errors`, `report_inches` | Reporting |
@@ -67,22 +65,17 @@ expanders as `pinext0.0`-`pinext0.15` and `pinext0.16`-`pinext0.31`.
 ## Stepping
 
 `stepping.engine` must be `PARLIO`.  The PARLIO bus uses `clk_pin` plus
-`data0_pin`-`data15_pin`.  The six-axis example uses 12 data pins (six step,
-six direction); using all 16 data bits supports eight step/direction pairs.
+`data0_pin`-`data15_pin`: 12 data pins for six axes (step + direction) or all
+16 pins for eight axes.
 
-Maximum step rate:
-
-```text
-max steps/s = 1,000,000 / (2 * pulse_us + dir_delay_us)
-```
+Maximum step rate: `1,000,000 / (2 * pulse_us + dir_delay_us)` steps/s.
 
 ## ULP safety
 
-The ULP watchdog is always enabled and has no runtime configuration.  It uses
-GPIO13 as `RUN_EN`; GPIO13 is reserved before configuration parsing, so using
-it as a normal GPIO or PARLIO data pin is rejected.  A latched fault requires a
-full restart (`[ESP444]RESTART` or `$Bye=RESTART`); `$RST` is
-**Settings/Restore**, not reset.
+The ULP watchdog is always enabled and has no runtime configuration.  GPIO13 is
+reserved as `RUN_EN` before configuration parsing and cannot be used as a
+normal GPIO or PARLIO data pin.  A latched fault requires a full restart
+(`[ESP444]RESTART` or `$Bye=RESTART`); `$RST` is Settings/Restore, not reset.
 
 ## Settings
 
@@ -100,41 +93,38 @@ full restart (`[ESP444]RESTART` or `$Bye=RESTART`); `$RST` is
 | Reporting | `$Report/Status`, `$GCode/Echo`, `$Firmware/Build`, `$Start/Message` |
 | G-code compatibility | `$Grbl/*` proxy settings |
 | LittleFS | `$LocalFS/*` commands (non-G-code files only) |
-| USB volume | `$SD/*` commands (legacy names; the volume is USB MSC) |
+| USB drive | `$SD/*` commands (legacy names; the volume is USB MSC) |
 
 `$RST=web` (or `$RST=@`) restores every `WEBSET` setting, including HTTP,
-Telnet, mDNS, hostname, and Ethernet values.  Networking is Ethernet-only;
-there is no Wi-Fi/Bluetooth selector.
+Telnet, mDNS, hostname, and Ethernet values.  Networking is Ethernet-only.
 
 ## G-code storage and resume
 
 LittleFS is reserved for `config.yaml`, WebUI/system files, and other
-non-G-code files.  G-code must be stored on the USB MSC volume (`/sd`).  These
-extensions are classified as G-code (case-insensitive):
-`.g .gc .gco .gcode .nc .ngc .ncc .txt .cnc .tap`.
+non-G-code files.  G-code must be stored on the USB drive (`/sd`).  Recognized
+G-code extensions are `.g .gc .gco .gcode .nc .ngc .ncc .txt .cnc .tap`
+(case-insensitive).
 
 LocalFS rejects G-code uploads, rename/copy destinations, XMODEM transfers,
 `$LocalFS/Run`, and restore/migrate sources containing G-code.  `/upload` and
-`$SD/Run` operate on the USB volume.  If the USB drive is missing or cannot
-mount, `/upload` rejects G-code until a drive is available while LocalFS config
-and WebUI uploads continue to work.
+`$SD/Run` use the USB drive.  If the USB drive is missing or cannot mount,
+`/upload` rejects G-code while LocalFS config and WebUI uploads keep working.
 
 Streaming jobs that lose USB mid-read pause in `Hold:0`.  After reinsertion,
 Cycle Start (`~`) requires matching path, size, full SHA-256, and saved source
-offset.  A mismatch keeps the job held; Reset aborts and releases streaming
-resources.  Snapshot jobs and streaming jobs already at feeder EOF continue
-normally.
+offset; a mismatch keeps the job held, and Reset aborts and releases streaming
+resources.  Snapshot jobs and jobs already at feeder EOF complete normally.
 
 ## Unsupported configuration
 
-These top-level sections are not implemented: `spi`, `i2so`, `oled`,
-`sdcard`, `wifi`, `bluetooth`, `webdav`, `ota`, and `camera`.
+Top-level sections `spi`, `i2so`, `oled`, `sdcard`, `wifi`, `bluetooth`,
+`webdav`, `ota`, and `camera` are not implemented.
 
 Motor drivers `tmc2130`, `tmc2160`, `tmc2208`, `tmc2209`, `tmc5160`, and their
 `tmc_*` variants are not compiled.  Supported motor types are
 `standard_stepper`, `stepstick`, `unipolar`, `rc_servo`, `solenoid`,
-`dynamixel2`, and `null_motor`.  `stepstick` is a generic step/direction driver,
-not a Trinamic driver.
+`dynamixel2`, and `null_motor` (`stepstick` is a generic step/direction driver,
+not a Trinamic driver).
 
 The DAC spindle is not compiled.  Supported spindle sections are `PWM`,
 `Relay`, `OnOff`, `10V`, `HBridge`, `BESC`, `Laser`, `PlasmaSpindle`,
