@@ -29,7 +29,8 @@ for configuration.
   DHCP by default, with static settings via `$Ethernet/Setup` and
   `$Ethernet/IPMode`.  There is no Wi-Fi or Bluetooth.
 - **Services** - embedded WebUI on port 80, WebSocket, Telnet on port 23,
-  mDNS, and notifications.
+  mDNS, and notifications.  HTTP, Telnet, and WebSocket have no
+  authentication; use the controller only on an isolated trusted LAN.
 - **Embedded WebUI** - `index.html.gz` and `favicon.ico` are compiled into the
   firmware and copied to PSRAM when available, with flash fallback.  Uploading
   `index.html.gz` to LittleFS does not replace the built-in UI.  Additional UI

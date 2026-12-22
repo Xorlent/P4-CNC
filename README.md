@@ -25,6 +25,15 @@ and settings reference.
 3. Ethernet network connection and a USB drive for G-code.
 4. Arduino IDE with the Espressif `esp32` board package 3.3.13.
 
+## Safety and Security
+
+- This is experimental and not safety-rated firmware.  Users must provide an
+  independent hardware E-stop and safety interlocks, and should test with
+  motors and spindles disconnected or current-limited.  The ULP watchdog is a
+  valuable last line of defense, not a substitute for hardware safety.
+- HTTP, Telnet, and WebSocket have no authentication.  Use the controller only
+  on an isolated trusted LAN and never expose it to the internet.
+
 ## Capabilities
 
 - **Improved safety** - File and flash writes are coordinated with motion; the
@@ -106,7 +115,8 @@ M5Stack projects.  Arduino is a trademark of Arduino S.r.l.
 
 ## Status
 
-- The included six-axis M5Stack Unit PoE-P4 configuration is the validated reference.
+- The included six-axis M5Stack Unit PoE-P4 configuration is the only
+  hardware-tested reference; 8-axis operation and other boards are untested.
 - I2C GPIO expander support (TCA9539/PCAL9539/PCA9535/PCA9555) is
   compile-validated; hardware validation is pending.
 - VFD, Dynamixel, and probe hardware paths have not yet been tested with
