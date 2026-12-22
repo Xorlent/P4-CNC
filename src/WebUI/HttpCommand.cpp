@@ -812,11 +812,18 @@ namespace WebUI {
 
         // Read response
         uint32_t start_time = millis();
+        uint32_t deadline   = start_time + request.timeout_ms;
+        auto responseExpired = [&]() {
+            return static_cast<int32_t>(millis() - deadline) >= 0;
+        };
+        auto timeoutFail = [&]() {
+            client.stop();
+            log_error_to(out, "HTTP: Response timeout");
+            return Error::AnotherInterfaceBusy;
+        };
         while (client.connected() && !client.available()) {
-            if (millis() - start_time > request.timeout_ms) {
-                client.stop();
-                log_error_to(out, "HTTP: Response timeout");
-                return Error::AnotherInterfaceBusy;
+            if (responseExpired()) {
+                return timeoutFail();
             }
             delay(10);
         }
@@ -837,8 +844,24 @@ namespace WebUI {
             }
         }
 
+        if (status_code == 0) {
+            client.stop();
+            log_error_to(out, "HTTP: Invalid response status line");
+            return Error::MessageFailed;
+        }
+
         // Skip headers
         while (client.connected()) {
+            if (!client.available()) {
+                if (responseExpired()) {
+                    return timeoutFail();
+                }
+                delay(1);
+                continue;
+            }
+            if (responseExpired()) {
+                return timeoutFail();
+            }
             std::string line = client.readStringUntil('\n').c_str();
             if (line.length() <= 1) {
                 break;
@@ -851,10 +874,16 @@ namespace WebUI {
         if (request.extract.empty()) {
             // No extraction needed - just count bytes
             while ((client.connected() || client.available())) {
+                if (responseExpired()) {
+                    return timeoutFail();
+                }
                 if (client.available()) {
                     client.read();
                     bytes_received++;
                 } else if (client.connected()) {
+                    if (responseExpired()) {
+                        return timeoutFail();
+                    }
                     delay(1);
                 }
             }
@@ -867,6 +896,9 @@ namespace WebUI {
             bool parseOk = true;
 
             while ((client.connected() || client.available())) {
+                if (responseExpired()) {
+                    return timeoutFail();
+                }
                 if (client.available()) {
                     char c = client.read();
                     if (parseOk && !parser.parse(c)) {
@@ -875,6 +907,9 @@ namespace WebUI {
                     }
                     bytes_received++;
                 } else if (client.connected()) {
+                    if (responseExpired()) {
+                        return timeoutFail();
+                    }
                     delay(1);
                 }
             }
