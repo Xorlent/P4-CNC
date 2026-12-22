@@ -1,115 +1,75 @@
-# Overview 
+# Configuration system overview
 
-Users who are just interested in adding new settings, should continue 
-reading the sections below. 
+P4-CNC uses a YAML-style configuration parsed at startup from `config.yaml` on
+LittleFS.  The implementation is split into:
 
-The configuration system here is based on yaml-ish settings that are 
-parsed by a [tokenizer/parser](Parser.md) combination and 
-[configuration handlers](ConfigurationHandlers.md) which add 
-functionality like tree building and validation.
+- [Parser.md](Parser.md): tokenizer, parser, and tree enumeration.
+- [ConfigurationHandlers.md](ConfigurationHandlers.md): passes that build,
+  validate, query, and generate configuration.
+- [GenericFactory.md](GenericFactory.md): registration of named motor, spindle,
+  and other implementations.
 
-It is worth noting that some parts of the configuration system might 
-seem strange at first, due to the way it works. The main reason of 
-implementing it like this, is because no RTTI (e.g. `dynamic_cast`)
-is available on the ESP32, which severily limits the possibilities in 
-the architecture.
+## Configurable classes
 
-Because of that, we basically iterate all settings within a section 
-for all yaml settings that we encounter. Normally that would seem like 
-a lot of overhead - but because the number of settings within a section
-is small, and an ESP32 is quite powerful, the end result is still 
-more than fast enough for normal operations.
+Most configurable classes derive from `Configuration::Configurable` and
+implement:
 
-## Implementing a configurable
+- `void group(Configuration::HandlerBase& handler)`: declares fields with
+  `handler.item(...)` and child sections with `handler.section(...)`.
+- `void validate() override`: checks required fields and reports clear errors
+  with `Assert(...)`.
 
-Most users of the configuration system only need to implement a 
-`Configurable` to get access to the configuration system. The 
-*Machine* folder is the main place where configurables that only 
-define structure reside (e.g. axis, etc). 
+Defaults normally live in the constructor.  Use `afterParse()` only when a
+value depends on other fields parsed after construction.
 
-There are basically 2 types of configurable.
+`group()` is called by every configuration pass, so one declaration supports
+parsing, validation, runtime settings, and YAML/JSON generation.  Structural
+classes such as axes are simple containers; families with multiple
+implementations (motors, spindles, kinematics) use a factory.
 
-The first type are basic structural classes, with a certain 
-functionality. For example, `I2SO` or `Endstops`. These are 
-very simple classes, that only hold a few fields (the things 
-you want to configure), a constructor (usually `= default`), 
-some validation, and a `handle` method that maps the settings 
-to fields. For example:
+Example:
 
-```c++
-
-class I2SOBus : public Configuration::Configurable {
+```cpp
+class Example : public Configuration::Configurable {
 public:
-    I2SOBus() = default;
-
-    Pin _bck;
-    // ...
+    void group(Configuration::HandlerBase& handler) override {
+        handler.item("enabled", _enabled);
+    }
 
     void validate() override {
-        if (!_bck.undefined() || !_data.undefined() || !_ws.undefined()) {
-            Assert(!_bck.undefined(), "I2SO BCK pin should be configured once.");
-            // ...
-        }
+        Assert(!_requiredPin.undefined(), "required_pin must be configured");
     }
 
-    void group(Configuration::HandlerBase& handler) {
-        handler.item("bck", _bck);
-        // ...
-    }
-
-    ~I2SOBus() = default;
+private:
+    bool _enabled = false;
+    Pin  _requiredPin;
 };
 ```
 
-The second type are collections with multiple derived types and 
-a common access point from the class hierarchy. Good examples are 
-Motors and Spindles. 
+Factory implementations register in their `.cpp` file inside an anonymous
+namespace:
 
-These classes implement Configurable (the same way as above), but 
-with the notable difference that the classes are built by a factory,
-which defines the mapping of the name to the instance (e.g. from 
-the string "standard_stepper" in the config to the StandardStepper
-class).
+```cpp
+namespace {
+    MotorFactory::InstanceBuilder<StandardStepper> registration("standard_stepper");
+}
+```
 
-Registration _must_ happen in the C++ file, in the local namespace
-and the syntax _must_ be as follows:
+The class must be constructible with `(const char* name)` for factory-built
+types.  Registration creates a global builder object; its name is matched
+against the YAML key during parsing.
 
-    // Configuration registration
-    namespace
-    {
-        MotorFactory::InstanceBuilder<StandardStepper> registration("standard_stepper");
-    }
+The design avoids RTTI (`dynamic_cast` is unavailable on ESP32).  Each pass
+walks the object tree through virtual `group()` calls; configuration trees are
+small enough that this is fast in practice.
 
-There are three C++ tricks used in this piece of code:
+## Configuration file
 
-First off, an instance builder class is instantiated as global 
-object. The template argument here is assumed to have a default 
-constructor, which is used to instantiate the object. The registration
-object itself is instantiated during startup of the application, 
-but the StandardStepper is built only when the factory is used.
-
-Second, notice `MotorFactory`. Each instance builder only builds 
-instances of a certain base class, in this case `Motor`. MotorFactory
-is in this case just a one-liner, defined in the header file of the 
-base class `Motor`, namely:
-
-`using MotorFactory = Configuration::GenericFactory<Motor>;`
-
-This factory-per-baseclass is necessary to map the individual 
-instances to a shared baseclass. And because `StandardStepper` 
-derives from `Motor`, the `MotorFactory` should be used.
-
-Last, the `namespace` here is an anonymous namespace. If we would
-not use an anonymous namespace, the registration instances would 
-trigger a link-time name collision. 
-
-## Getting started with Yaml settings
-
-During startup, `MachineConfig::load` is called, with the 
-default filename `/localfs/config.yaml`.
-
-You can upload a new config file to localfs by putting it in the
-data folder, and calling `pio run -t uploadfs`. Another option
-is to upload it using WiFi.
-
-After uploading, just reboot the ESP32 and have fun.
+- Loaded from LittleFS as `config.yaml` by default; `$Config/Filename` changes
+  the name.
+- Upload through the WebUI `/files` page or serial XMODEM (`$XR=config.yaml`),
+  then restart the controller.
+- On a panic reboot, `config.yaml` is skipped and the built-in default
+  configuration is loaded in `ConfigAlarm`.
+- Supported sections for this ESP32-P4 build are listed in
+  [../../docs/P4-CONFIGURATION.md](../../docs/P4-CONFIGURATION.md).

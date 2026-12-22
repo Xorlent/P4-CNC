@@ -1,10 +1,7 @@
-# Example configuration for the P4-CNC M5Stack Unit PoE-P4 / ESP32-P4 PARLIO build.
+# Example configuration for the P4-CNC M5Stack Unit PoE-P4 / ESP32-P4 build.
 #
-# Only sections supported by this target are present.  In particular there is
-# no spi:, i2so:, oled:, sdcard:, wifi:, bluetooth:, webdav:, or ota:
-# section.  The i2c0:/extenders: sections provide I2C GPIO expander support.
+# See docs/P4-CONFIGURATION.md for the supported configuration surface.
 # G-code files must be stored on the USB MSC volume (/sd), not LittleFS.
-# See docs/P4-CONFIGURATION.md for the complete supported surface.
 
 board: M5Stack Unit PoE-P4
 name: P4 PARLIO 6-axis

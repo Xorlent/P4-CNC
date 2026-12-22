@@ -1,31 +1,21 @@
-# Basic protocol of H100 spindle
+# H100 VFD protocol
 
-## H100 General protocol
+The H100 uses Modbus RTU over RS-485 with address 1 by default.  Frames use
+`[address] [function] [register hi/lo] [data hi/lo] [CRC16 lo/hi]`; CRC is
+Modbus CRC-16, low byte first.  Function `03` reads holding registers, `04`
+reads input registers, `05` writes a coil, and `06` writes a register.
 
-[id] [fcn code] [start addr] [payload] [checksum]
+Firmware commands (address 01, CRC omitted):
 
-Read F011 (min frequency) and F005 (max frequency):
+| Function | Request | Notes |
+| --- | --- | --- |
+| Forward run | `01 05 00 49 FF 00` | Coil `0x0049` |
+| Reverse run | `01 05 00 4A FF 00` | Coil `0x004A` |
+| Stop | `01 05 00 4B FF 00` | Coil `0x004B` |
+| Set speed | `01 06 02 01 <hi> <lo>` | Value = `rpm / 60 * 10` (0.1 Hz units) |
+| Read running frequency | `01 04 00 00 00 02` | Response `01 04 04 <running hi/lo> <set hi/lo> <crc>`; firmware uses the running value |
+| Read minimum frequency | `01 03 00 0B 00 01` | `F011`; response `01 03 02 <value> <crc>` |
+| Read maximum frequency | `01 03 00 05 00 01` | `F005`; response `01 03 02 <value> <crc>` |
 
-[03] [000B] [0001] gives [03] [02] [xxxx] (with 02 the result byte count).
-[03] [0005] [0001] gives [03] [02] [xxxx] (with 02 the result byte count).
-
-First commands. These give the identity response if things go correctly. So:
-
-[01] [05] [00 49] [ff 00] [0c 2c] -- forward run
-[01] [05] [00 4A] [ff 00] [0c 2c] -- reverse run
-[01] [05] [00 4B] [ff 00] [0c 2c] -- stop
-
-Tracking:
-
-[01] [04] [0000] [0002] -- output frequency
-gives [01] [04] [04] [00] [00] [0F] [crc16].
-
-01 04 |xx xx| |xx xx| |crc1 crc2|. So that's addr, cmd=04,
-2x 2xdata. First data seems running freq, second data set 
-freq. Running freq is *data[2,3]*.
-
-Set frequency:
-[01] [06] [0201] [07D0] Set frequency to [07D0] = 200.0 Hz. (2000 is written!)
-
-Irrelevant but could be useful:
-[01] [04] [0001] [0002] -- set frequency
+Frequency values are in 0.1 Hz units; the firmware converts them to and from
+RPM using `rpm = Hz * 60`.

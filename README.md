@@ -2,7 +2,7 @@
 
 P4-CNC is an independent, Ethernet-only CNC controller firmware for the
 ESP32-P4, built with the Arduino toolchain and focused on safe, reliable
-operation.  Project repository: https://github.com/Xorlent/P4-CNC
+operation.
 
 ## Background
 
@@ -13,9 +13,9 @@ and the M5Stack Unit PoE-P4, using the PARLIO parallel stepping engine,
 PSRAM job staging, USB mass-storage G-code files, and a standalone ULP safety
 watchdog.
 
-See [docs/P4-FORK-FEATURES.md](docs/P4-FORK-FEATURES.md) for implementation
-details and [docs/P4-CONFIGURATION.md](docs/P4-CONFIGURATION.md) for the
-configuration and settings reference.
+See [docs/P4-FORK-FEATURES.md](docs/P4-FORK-FEATURES.md) for feature details
+and [docs/P4-CONFIGURATION.md](docs/P4-CONFIGURATION.md) for the configuration
+and settings reference.
 
 ## Requirements
 
@@ -96,8 +96,8 @@ configuration and settings reference.
   the job held; Reset aborts and cleans up.
 - `$HTTP/COMMAND` HTTPS requests use `NetworkClientSecure::setInsecure()` and
   do not validate server certificates.
-- This firmware is Ethernet-only for networking; choose settings only from
-  [docs/P4-CONFIGURATION.md](docs/P4-CONFIGURATION.md).
+- This firmware is Ethernet-only for networking.  Use only the configuration
+  sections documented in [docs/P4-CONFIGURATION.md](docs/P4-CONFIGURATION.md).
 
 ## Technical Information
 
