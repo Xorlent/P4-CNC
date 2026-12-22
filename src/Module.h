@@ -2,14 +2,14 @@
 // Use of this source code is governed by a GPLv3 license that can be found in the LICENSE file.
 
 /*
-A Module is a source file that can be included or excluded from the FluidNC build
-simply by adding or removing the filename from build_src_filter in platformio.ini
-It is not necessary to guard the file contents with #ifdef ENABLE_NAME .. #endif
+A Module is a source file that encapsulates a subsystem and registers itself
+with ModuleFactory.  It is not necessary to guard the file contents with
+#ifdef ENABLE_NAME .. #endif.
 
 Module symbols, and the name of the module itself, are generally
 not visible to or referenced from outside code, except for the few
 methods of the module abstract interface.  The module's
-functionality is invoked in various places in FluidNC with
+functionality is invoked in various places in the firmware with
 
     for (auto const& module : Modules()) {
         module->METHOD();
@@ -33,29 +33,29 @@ should derive from the Module class.
 
 ConfigurableModule methods:
    void init()
-       FluidNC calls all the init methods at startup, to prepare the modules for use
+       The firmware calls all the init methods at startup, to prepare the modules for use
    void deinit()
-       The deinit method disables the module.  FluidNC does not call the deinit()
+       The deinit method disables the module.  The firmware does not call the deinit()
        methods.  It is for completeness and possible future use.
 
 Module methods:
    void init()
-       FluidNC calls all the init methods at startup, to prepare the modules for use
+       The firmware calls all the init methods at startup, to prepare the modules for use
    void deinit()
-       The deinit method disables the module.  FluidNC does not call the deinit()
+       The deinit method disables the module.  The firmware does not call the deinit()
        methods.  It is for completeness and possible future use.
    void poll()
-       FluidNC calls all the poll() methods when waiting for input.  If the module
+       The firmware calls all the poll() methods when waiting for input.  If the module
        needs to be called periodically, it can implement this.
    void status_report(Channel& out)
-       FluidNC calls all the status_report() methods when preparing a status report
+       The firmware calls all the status_report() methods when preparing a status report
        (the response to a ? realtime command, or with auto-reporting).  If the
        module needs to add information to the report, it can implement this.
    void build_info(Channel& out)
-       FluidNC calls all the build_info() methods when responding to $I.  If the
+       The firmware calls all the build_info() methods when responding to $I.  If the
        module needs to add information to the report, it can implement this.
    void network_stats(JSONencoder& j)
-       FluidNC calls all the network_stats() methods when responding to [ESP420] from
+       The firmware calls all the network_stats() methods when responding to [ESP420] from
        WebUI. If the module needs to add information to the report, it can implement this.
     bool is_radio()
        Returns true if the module is for a radio module.  This is

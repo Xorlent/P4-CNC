@@ -15,7 +15,9 @@ for configuration.
   `RUN_EN` (GPIO13) goes low on a missed heartbeat or clock fault, aborting
   motion and raising `ALARM:3`.  GPIO13 is reserved and cannot be used in
   configuration.  A latched fault requires restart (`[ESP444]RESTART` or
-  `$Bye=RESTART`); `$RST` is Settings/Restore, not reset.
+  `$Bye=RESTART`); `$RST` is Settings/Restore, not reset.  The ULP firmware
+  source is `tools/ulp_safety/ulp_safety.c`; `tools/ulp_safety/` regenerates
+  the embedded binary header.
 - **Motion-safe file handling** - file and flash writes are coordinated with
   motion, upload failures never promote partial files, and HTTP/file content
   plus synchronous commands are blocked during motion or Hold

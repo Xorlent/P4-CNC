@@ -98,8 +98,8 @@ PinMapper::~PinMapper() {
     }
 }
 
-// Arduino compatibility function which uses a mapped pin ID.  We need this
-// in order to use I2SO pins as CS pins for the TMCStepper library.
+// Arduino compatibility functions using mapped pin IDs, for Arduino libraries
+// that accept numeric pin arguments.
 
 // The first argument must be uint8_t to match the signature of the Arduino library,
 // otherwise this will not override the weak definition in the library.

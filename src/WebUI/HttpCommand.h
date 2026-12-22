@@ -123,7 +123,7 @@ namespace WebUI {
         static constexpr const char* SETTINGS_FILE_PATH = "/http_settings.json";
 
         // Execute HTTP command
-        // Format: $HTTP=url{json_options}
+        // Format: $HTTP/COMMAND=url{json_options} or $HTTP/COMMAND=@commandname
         static Error execute(const char* value, AuthenticationLevel auth_level, Channel& out);
 
         // Load tokens from file (called at init and by reload command)

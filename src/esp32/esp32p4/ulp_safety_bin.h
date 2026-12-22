@@ -1,4 +1,4 @@
-// Generated from ulp/ulp_safety.c. Do not edit.
+// Generated from tools/ulp_safety/ulp_safety.c. Do not edit.
 #pragma once
 
 #include <stdint.h>

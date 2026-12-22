@@ -24,8 +24,7 @@ static i2c_bus_t buses[MAX_N_I2C];
 
 // The driver's timeout covers the whole transfer, so scale it with the
 // length: about 9 bit times per byte (plus the address byte) at the bus
-// frequency, doubled for clock stretching, plus 10 ms of margin.  A full
-// 129-byte OLED page at 100 kHz takes about 11.7 ms on the wire.
+// frequency, doubled for clock stretching, plus 10 ms of margin.
 static int xfer_timeout_ms(objnum_t bus_number, size_t count) {
     uint32_t freq = buses[bus_number].frequency ? buses[bus_number].frequency : 100000;
     return 10 + int((count + 1) * 9 * 2 * 1000 / freq);

@@ -9,7 +9,7 @@
 #define ULP_RESET_VECTOR 0x5010a180u
 #define ULP_RESERVE_BYTES 8192u
 
-// Rebuild the ULP binary after changing this pin.
+// Rebuild the ULP binary (tools/ulp_safety) after changing this pin.
 #ifndef ULP_SAFETY_PIN
 #define ULP_SAFETY_PIN 13
 #endif

@@ -3,9 +3,7 @@
 // Use of this source code is governed by a GPLv3 license that can be found in the LICENSE file.
 
 /*
-  WebCommands.cpp - Settings and Commands for the interface
-  to ESP3D_WebUI.  Code snippets extracted from commands.cpp in the
-  old WebUI interface code are presented via the Settings class.
+  WebCommands.cpp - settings and commands exposed to the ESP3D WebUI.
 */
 
 #include "Settings.h"

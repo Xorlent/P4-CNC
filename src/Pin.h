@@ -15,8 +15,8 @@
 #include <string_view>
 
 // Pin class. A pin is basically a thing that can 'output', 'input' or do both.
-// but there are way more possible pins. Think about I2S/I2C/SPI extenders, RS485 driven pin devices and even
-// WiFi wall sockets.
+// but there are way more possible pins. Think about I2C/UART extenders, RS485 driven pin devices and
+// remote or virtual I/O devices.
 //
 // Normally people define a pin using the yaml configuration, and specify there how a pin should behave. For
 // example, ':low' is normally supported, which means 'default low'. For output pins this is relevant, because

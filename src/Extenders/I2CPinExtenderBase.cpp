@@ -53,15 +53,13 @@ namespace Extenders {
     }
 
     void I2CPinExtenderBase::group(Configuration::HandlerBase& handler) {
-        // Pin extenders (extenders: / pinextenderN: / the pinextN.M pin-string prefix) are
-        // PROVISIONAL and may be removed from FluidNC in a future version -- do not use in
-        // a new config. This is documented here only so an existing config using the
-        // feature can be recognized and understood, not as a recommendation.
+        // Pin extenders (extenders: / pinextenderN: / the pinextN.M pin-string
+        // prefix) provide PCA9539/PCAL9539 and PCA9535/PCA9555 I/O expansion.
 
         // @config busId
         // @default 0
-        // Which top-level i2cN: bus this extender chip is attached to. No range is
-        // enforced by this item() call itself, but init() asserts it must be 0 or 1.
+        // Which top-level i2cN: bus this extender chip is attached to; init()
+        // checks that it is within MAX_N_I2C.
         handler.item("busId", _i2cBusId);
 
         // @config interrupt0

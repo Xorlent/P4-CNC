@@ -1181,28 +1181,19 @@ namespace WebUI {
                       "<button onclick='window.location.replace(\"/\")'>Reload WebUI</button>"
                       "</body></html>");
     }
-    // This page issues a feedhold to pause the motion then retries the WebUI reload
+    // Issue a feedhold and redirect to the main page.
     void WebUI_Server::handleFeedholdReload(AsyncWebServerRequest* request) {
         protocol_send_event(&feedHoldEvent);
-        //        delay(100);
-        //        delay(100);
-        // Go to the main page
         request->redirect("/");
     }
-    // This page issues a feedhold to pause the motion then retries the WebUI reload
+    // Issue a cycle start and redirect to the main page.
     void WebUI_Server::handleCyclestartReload(AsyncWebServerRequest* request) {
         protocol_send_event(&cycleStartEvent);
-        //        delay(100);
-        //        delay(100);
-        // Go to the main page
         request->redirect("/");
     }
-    // This page issues a feedhold to pause the motion then retries the WebUI reload
+    // Issue a reset and redirect to the restart status page.
     void WebUI_Server::handleRestartReload(AsyncWebServerRequest* request) {
         protocol_send_event(&rtResetEvent);
-        //        delay(100);
-        //        delay(100);
-        // Go to the main page
         request->redirect("/did_restart");
     }
 
