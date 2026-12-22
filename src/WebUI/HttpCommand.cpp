@@ -821,15 +821,42 @@ namespace WebUI {
             log_error_to(out, "HTTP: Response timeout");
             return Error::AnotherInterfaceBusy;
         };
-        while (client.connected() && !client.available()) {
-            if (responseExpired()) {
-                return timeoutFail();
+        auto readLine = [&](std::string& line, size_t maxLength) -> Error {
+            line.clear();
+            while (true) {
+                if (responseExpired()) {
+                    return timeoutFail();
+                }
+                if (client.available()) {
+                    int c = client.read();
+                    if (c < 0) {
+                        continue;
+                    }
+                    if (c == '\n') {
+                        return Error::Ok;
+                    }
+                    if (line.size() >= maxLength) {
+                        client.stop();
+                        log_error_to(out, "HTTP: Response line too long");
+                        return Error::MessageFailed;
+                    }
+                    line.push_back(static_cast<char>(c));
+                } else if (client.connected()) {
+                    delay(1);
+                } else {
+                    return Error::Ok;
+                }
             }
-            delay(10);
-        }
+        };
 
         // Parse status line
-        std::string status_line = client.readStringUntil('\n').c_str();
+        constexpr size_t MAX_STATUS_LINE_LENGTH = 1024;
+        constexpr size_t MAX_HEADER_LINE_LENGTH = 8192;
+        std::string      status_line;
+        Error            lineResult = readLine(status_line, MAX_STATUS_LINE_LENGTH);
+        if (lineResult != Error::Ok) {
+            return lineResult;
+        }
         log_debug("HTTP response: " << status_line);
 
         // Extract status code
@@ -851,19 +878,13 @@ namespace WebUI {
         }
 
         // Skip headers
-        while (client.connected()) {
-            if (!client.available()) {
-                if (responseExpired()) {
-                    return timeoutFail();
-                }
-                delay(1);
-                continue;
+        while (client.connected() || client.available()) {
+            std::string header_line;
+            Error       headerResult = readLine(header_line, MAX_HEADER_LINE_LENGTH);
+            if (headerResult != Error::Ok) {
+                return headerResult;
             }
-            if (responseExpired()) {
-                return timeoutFail();
-            }
-            std::string line = client.readStringUntil('\n').c_str();
-            if (line.length() <= 1) {
+            if (header_line.length() <= 1) {
                 break;
             }
         }
