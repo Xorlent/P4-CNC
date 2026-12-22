@@ -79,6 +79,9 @@ The table above describes the current M5Stack Unit PoE-P4 target.
   target returns 409; an interrupted upload never promotes a partial file.
 - The post-upload `HashFS` rehash is skipped if motion starts, and final
   close/rename work runs under a flash lease.
+- `restart_was_panic()` reports `ESP_RST_PANIC`, so configuration loading can
+  skip `config.yaml` and use the built-in default rather than entering a panic
+  loop.
 
 ## Ethernet
 
@@ -190,6 +193,8 @@ The table above describes the current M5Stack Unit PoE-P4 target.
 - WebUI static files other than the root can still use the lazy
   `WebUICache` (4 MB per file, 8 MB total); dynamic files are never cached.
 - WebDAV, OTA/`/updatefw`, SPIFFS, and update controls are not present.
+- The compiled root WebUI is stored in flash, not LittleFS, and cannot be
+  replaced by uploading `index.html.gz`.
 
 ## HTTP command performance
 
@@ -227,10 +232,14 @@ The table above describes the current M5Stack Unit PoE-P4 target.
 The following upstream features are intentionally absent, not merely disabled
 by configuration:
 
-- Wi-Fi, Bluetooth, and radio status fields.
-- WebDAV.
-- OTA/`/updatefw` and the firmware-update WebUI.
-- SPIFFS and SD-card hardware (SDMMC/SDSPI).
+- Wi-Fi, Bluetooth, and radio status fields.  The firmware is Ethernet-only.
+- WebDAV.  Use `/files` for non-G-code LittleFS files and `/upload` for the
+  USB volume.
+- OTA and `/updatefw`: `/updatefw` returns 404, `ESP800` no longer advertises
+  `WebUpdate`, and the WebUI firmware-update button, dialog, and update
+  JavaScript are removed.
+- SPIFFS and SD-card hardware (SDMMC/SDSPI).  LittleFS is the only local
+  filesystem, and `/sd` is always the USB MSC volume.
 - TMC/Trinamic SPI and UART motor drivers.
 - I2S output (I2SO) pin expanders and I2S stepping engines.
 - The unregistered OLED module; there is no display in v1.
