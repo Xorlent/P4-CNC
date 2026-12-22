@@ -18,6 +18,22 @@ See [docs/P4-FORK-FEATURES.md](docs/P4-FORK-FEATURES.md) for feature details
 and [docs/P4-CONFIGURATION.md](docs/P4-CONFIGURATION.md) for the configuration
 and settings reference.
 
+## Highlights
+
+- **Improved safety** - File and flash writes are coordinated with motion; the
+  PARLIO engine drains safely for flash access and aborts cleanly on faults.
+- **8-axis zero-skew stepping** - Hardware-based 16 bit parallel IO stepping
+- **True standalone watchdog core** - A custom LP-core (ULP) program runs
+  independently of the main CPUs, monitors for step heartbeats, and
+  drives `RUN_EN` on a missed refill or clock fault.
+- **PSRAM job staging** - Jobs that fit in PSRAM are snapshotted before motion
+  starts.  Larger jobs stream through PSRAM so motion never waits for USB I/O.
+- **USB mass storage** - Trades SDCards for portable USB drives
+- **Resumable USB-loss streaming** - If USB is lost mid-stream, the job pauses
+  in Hold and resumes on re-insertion with operator action.
+- **Ethernet connectivity** - Maximum reliability in the toughest environments
+  where noisy drives and plasma can impact Wi-Fi signal.
+  
 ## Requirements
 
 1. M5Stack Unit PoE-P4 (ESP32-P4, 16 MB flash, 32 MB PSRAM) or a compatible
@@ -34,24 +50,6 @@ and settings reference.
   valuable last line of defense, not a substitute for hardware safety.
 - HTTP, Telnet, and WebSocket have no authentication.  Use the controller only
   on an isolated trusted LAN and never expose it to the internet.
-
-## Capabilities
-
-- **Improved safety** - File and flash writes are coordinated with motion; the
-  PARLIO engine drains safely for flash access and aborts cleanly on faults.
-- **8-axis zero-skew stepping** - Hardware-based 16 bit parallel IO stepping
-- **True standalone watchdog core** - A custom LP-core (ULP) program runs
-  independently of the main CPUs, monitors for step heartbeats, and
-  drives `RUN_EN` on a missed refill or clock fault.
-- **PSRAM job staging** - Jobs that fit in PSRAM are snapshotted before motion
-  starts.  Larger jobs stream through PSRAM so motion never waits for USB I/O.
-- **USB mass storage** - Trades SDCards for portable USB drives
-- **Resumable USB-loss streaming** - If USB is lost mid-stream, the job pauses
-  in Hold and resumes on re-insertion with operator action.
-- **Ethernet connectivity** - Maximum reliability in the toughest environments
-  where noisy drives and plasma can impact Wi-Fi signal.
-- **I2C GPIO expansion** - I2C buses with TCA9539/PCAL9539 and
-  PCA9535/PCA9555 pin-expander chains.
 
 ## Programming
 
