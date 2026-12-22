@@ -2,7 +2,8 @@
 
 P4-CNC is an independent, Ethernet-only CNC controller firmware for the
 ESP32-P4, built with the Arduino toolchain and focused on safe, reliable
-operation.
+operation. Ultimately the goal is to create a custom ESP32-P4 based control
+board for this project.
 
 ## Background
 
