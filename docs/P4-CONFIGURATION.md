@@ -68,7 +68,9 @@ expanders as `pinext0.0`-`pinext0.15` and `pinext0.16`-`pinext0.31`.
 `data0_pin`-`data15_pin`: 12 data pins for six axes (step + direction) or all
 16 pins for eight axes.
 
-Maximum step rate: `1,000,000 / (2 * pulse_us + dir_delay_us)` steps/s.
+Maximum steady step rate: `1,000,000 / (2 * pulse_us)` steps/s.  A direction
+change inserts `dir_delay_us` (0-1000 us) before the next step pulse without
+reducing the steady step rate.
 
 ## ULP safety
 

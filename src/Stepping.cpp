@@ -287,17 +287,17 @@ void Stepping::group(Configuration::HandlerBase& handler) {
     // @default 4
     // @tuning typical
     // Duration, in microseconds, of the "on" part of each step pulse; it typically
-    // needs an equal "off" duration, so this caps the max step rate at roughly
-    // 1000000/(2*pulse_us + dir_delay_us) steps/sec. Too short a pulse won't be
-    // registered by some stepper drivers -- check the driver's datasheet if unsure.
+    // needs an equal "off" duration, so this caps the steady max step rate at roughly
+    // 1000000/(2*pulse_us) steps/sec. Too short a pulse won't be registered by
+    // some stepper drivers -- check the driver's datasheet if unsure.
     handler.item("pulse_us", _pulseUsecs, 0, 30);
 
     // @config dir_delay_us
     // @default 0
     // @tuning typical
-    // Delay, in microseconds, required between a direction change and the next step
+    // Delay, in microseconds, inserted after a direction change before the next step
     // pulse. Most drivers don't need this and can leave it at 0.
-    handler.item("dir_delay_us", _directionDelayUsecs, 0, 10);
+    handler.item("dir_delay_us", _directionDelayUsecs, 0, 1000);
 
     // @config disable_delay_us
     // @default 0

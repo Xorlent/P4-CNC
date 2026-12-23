@@ -373,12 +373,15 @@ static inline IRAM_ATTR void fillChunk(uint8_t index) {
         uint32_t delay  = delay_words;
         // Only a change on a step pin is a step.  A direction-only change
         // must not cause a pulse word to be emitted.
-        bool is_step = ((pdata ^ idle) & step_pin_mask) != 0;
+        bool is_step     = ((pdata ^ idle) & step_pin_mask) != 0;
+        bool dir_changed = ((old_idle ^ idle) & data_pin_mask) != 0;
 
-        rdir   = is_step ? dir_words : 0;
+        // Direction setup time is needed only after a direction edge.  Emit
+        // the new direction during dir_words without shortening the interval
+        // between consecutive step pulses.
+        rdir   = dir_changed ? dir_words : 0;
         rpulse = is_step ? pulse_words : 0;
-        uint32_t used = rpulse + rdir;
-        rdelay = (delay > used) ? (delay - used) : 0;
+        rdelay = is_step ? ((delay > rpulse) ? (delay - rpulse) : 0) : delay;
 
         if (!more) {
             end_after_words = true;
@@ -810,7 +813,7 @@ bool stopHardware() {
 }
 
 void IRAM_ATTR resetGenerator() {
-    uint32_t min_ticks = 2 * pulse_words + dir_words;
+    uint32_t min_ticks = 2 * pulse_words;
     delay_words        = next_ticks;
     if (delay_words < min_ticks) {
         delay_words = min_ticks;
@@ -860,7 +863,7 @@ uint32_t init_engine(uint32_t dir_delay_us, uint32_t pulse_delay_us, uint32_t& f
 
     pulse_words = pulse_delay_us ? pulse_delay_us : 1;
     dir_words   = dir_delay_us;
-    next_ticks  = 2 * pulse_words + dir_words;
+    next_ticks  = 2 * pulse_words;
     pulse_cb    = fn;
 
     if (!initParlio() || !initDma()) {
@@ -965,12 +968,12 @@ bool IRAM_ATTR start_unstep() {
 void finish_unstep() {}
 
 uint32_t max_pulses_per_sec() {
-    uint32_t budget = 2 * pulse_words + dir_words;
+    uint32_t budget = 2 * pulse_words;
     return budget ? STEPPING_FREQUENCY / budget : 0;
 }
 
 void IRAM_ATTR set_timer_ticks(uint32_t ticks) {
-    uint32_t min_ticks = 2 * pulse_words + dir_words;
+    uint32_t min_ticks = 2 * pulse_words;
     if (ticks < min_ticks) {
         ticks = min_ticks;
     }
